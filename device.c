@@ -6,8 +6,6 @@
 #include <winddk_compat.h>
 #include <virtio_wddm_uapi.h>
 
-#include <drm_hw.h>
-
 #undef ERROR
 #include "adapter.h"
 #include "device.h"
@@ -244,14 +242,14 @@ static HRESULT create_paging_queue(VIRTIO_WDDM_Device *device) {
     return S_OK;
 }
 
-static const char *get_drm_context_type_name(uint32_t drm_context_type) {
+static const char *get_drm_context_type_name(VIRTIO_WDDM_DrmContext drm_context_type) {
     switch (drm_context_type) {
-        case VIRTGPU_DRM_CONTEXT_MSM:      return "msm";
-        case VIRTGPU_DRM_CONTEXT_AMDGPU:   return "amdgpu";
-        case VIRTGPU_DRM_CONTEXT_I915:     return "i915";
-        case VIRTGPU_DRM_CONTEXT_ASAHI:    return "asahi";
-        case VIRTGPU_DRM_CONTEXT_PANFROST: return "panfrost";
-        case VIRTGPU_DRM_CONTEXT_XE:       return "xe";
+        case VIRTIO_WDDM_DRM_CONTEXT_MSM:      return "msm";
+        case VIRTIO_WDDM_DRM_CONTEXT_AMDGPU:   return "amdgpu";
+        case VIRTIO_WDDM_DRM_CONTEXT_I915:     return "i915";
+        case VIRTIO_WDDM_DRM_CONTEXT_ASAHI:    return "asahi";
+        case VIRTIO_WDDM_DRM_CONTEXT_PANFROST: return "panfrost";
+        case VIRTIO_WDDM_DRM_CONTEXT_XE:       return "xe";
     }
     ERROR("%s: Unknown drm context type: %u", __FUNCTION__, drm_context_type);
     return NULL;
@@ -261,47 +259,16 @@ static const wchar_t *get_drm_context_type_icd_name(uint32_t drm_context_type) {
     switch (drm_context_type) {
         // TODO: port more drivers
         /*
-        case VIRTGPU_DRM_CONTEXT_MSM:      return L"vulkan_freedreno.dll";
-        case VIRTGPU_DRM_CONTEXT_AMDGPU:   return L"vulkan_radeon.dll";
-        case VIRTGPU_DRM_CONTEXT_I915:     return L"vulkan_intel.dll";
-        case VIRTGPU_DRM_CONTEXT_ASAHI:    return L"vulkan_asahi.dll";
-        case VIRTGPU_DRM_CONTEXT_PANFROST: return L"vulkan_panfrost.dll";
+        case VIRTIO_WDDM_DRM_CONTEXT_MSM:      return L"vulkan_freedreno.dll";
+        case VIRTIO_WDDM_DRM_CONTEXT_ASAHI:    return L"vulkan_asahi.dll";
+        case VIRTIO_WDDM_DRM_CONTEXT_PANFROST: return L"vulkan_panfrost.dll";
         */
-        case VIRTGPU_DRM_CONTEXT_XE:       return L"vulkan_intel.dll";
+        case VIRTIO_WDDM_DRM_CONTEXT_AMDGPU:   return L"vulkan_radeon.dll";
+        case VIRTIO_WDDM_DRM_CONTEXT_I915:     return L"vulkan_intel.dll";
+        case VIRTIO_WDDM_DRM_CONTEXT_XE:       return L"vulkan_intel.dll";
     }
     ERROR("%s: Unsupported drm context type: %u (%s)", __FUNCTION__, drm_context_type, get_drm_context_type_name(drm_context_type));
     return NULL;
-}
-
-static HRESULT get_drm_context_type(VIRTIO_WDDM_Device *device, uint32_t *drm_context_type) {
-    struct {
-        VIRTIO_WDDM_Capset capset;
-        uint8_t caps[sizeof(struct virgl_renderer_capset_drm)];
-    } escape_priv = {
-        .capset = {
-            .tag = VIRTIO_WDDM_ESCAPE_CAPSET_TAG,
-            .capset_id = VIRTIO_WDDM_CAPSET_ID_DRM,
-            .version = 0,
-        },
-    };
-    D3DDDICB_ESCAPE escape = {
-        .hDevice = device->base.hRTDevice.handle,
-        .pPrivateDriverData = &escape_priv,
-        .PrivateDriverDataSize = sizeof(escape_priv),
-    };
-
-    HRESULT hr = device->base.KTCallbacks.pfnEscapeCb(device->base.pAdapter->hRTAdapter.handle, &escape);
-    if (FAILED(hr)) {
-        ERROR("%s: Failed to query DRM capset info: %08lx", __FUNCTION__, hr);
-        return hr;
-    }
-
-    struct virgl_renderer_capset_drm caps;
-    memcpy(&caps, escape_priv.caps, sizeof(caps));
-
-    *drm_context_type = caps.context_type;
-
-    return S_OK;
 }
 
 static HMODULE load_icd(const wchar_t *icd_name) {
@@ -351,16 +318,14 @@ HRESULT APIENTRY virtio_wddm_create_device(D3D10DDI_HADAPTER hAdapter, D3D10DDIA
     device->vulkan = LoadLibraryA("vulkan-1.dll");
 
     if (adapter->supported_capsets & VIRTIO_WDDM_CAPSET_MASK_DRM) {
-        uint32_t drm_context_type = 0;
-        hr = get_drm_context_type(device, &drm_context_type);
-        if (SUCCEEDED(hr)) {
-            INFO("%s: Supported DRM context type: %s", __FUNCTION__, get_drm_context_type_name(drm_context_type));
-            const wchar_t *vdrm_icd_name = get_drm_context_type_icd_name(drm_context_type);
+        if (adapter->drm_context != VIRTIO_WDDM_DRM_CONTEXT_NONE) {
+            INFO("%s: Supported DRM context type: %s", __FUNCTION__, get_drm_context_type_name(adapter->drm_context));
+            const wchar_t *vdrm_icd_name = get_drm_context_type_icd_name(adapter->drm_context);
             if (vdrm_icd_name != NULL) {
                 INFO("%s: Using vDRM Vulkan ICD: %ws", __FUNCTION__, vdrm_icd_name);
                 device->icd = load_icd(vdrm_icd_name);
                 if (device->icd == NULL) {
-                    ERROR("%s: vDRM Vulkan ICD not found!!!!!", __FUNCTION__);
+                    ERROR("%s: vDRM Vulkan ICD not found!", __FUNCTION__);
                 }
             }
         }
