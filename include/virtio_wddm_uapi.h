@@ -34,6 +34,25 @@
 
 #define VIRTIO_WDDM_MAX_SUBMIT_COMMAND_VIRTUAL_SIZE 8192
 
+enum VIRTIO_WDDM_DrmContext
+#if __STDC_VERSION__ >= 202311L
+  : uint32_t
+#endif // __STDC_VERSION__ >= 202311L
+ {
+    VIRTIO_WDDM_DRM_CONTEXT_NONE = 0,
+    VIRTIO_WDDM_DRM_CONTEXT_MSM = 1,
+    VIRTIO_WDDM_DRM_CONTEXT_AMDGPU = 2,
+    VIRTIO_WDDM_DRM_CONTEXT_I915 = 3,
+    VIRTIO_WDDM_DRM_CONTEXT_ASAHI = 4,
+    VIRTIO_WDDM_DRM_CONTEXT_PANFROST = 5,
+    VIRTIO_WDDM_DRM_CONTEXT_XE = 6,
+};
+#if __STDC_VERSION__ >= 202311L
+typedef enum VIRTIO_WDDM_DrmContext VIRTIO_WDDM_DrmContext;
+#else
+typedef uint32_t VIRTIO_WDDM_DrmContext;
+#endif // __STDC_VERSION__ >= 202311L
+
 enum VIRTIO_WDDM_CapsetId
 #if __STDC_VERSION__ >= 202311L
   : uint32_t
@@ -83,8 +102,7 @@ typedef struct __attribute__((packed)) {
     uint64_t tag;
     uint64_t luid;
     VIRTIO_WDDM_CapsetMask capset_mask;
-    bool supports_3d;
-    bool has_shmem;
+    VIRTIO_WDDM_DrmContext drm_context;
 } VIRTIO_WDDM_AdapterInfo;
 
 typedef struct __attribute__((packed)) {

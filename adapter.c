@@ -19,7 +19,7 @@
 #include "adapter.h"
 #include "device.h"
 
-//#define NO_DEBUG
+#define NO_DEBUG
 #define MIN_LOG_LEVEL LOG_LEVEL_ERROR
 
 static void print_log_raw(const char *line) {
@@ -143,6 +143,8 @@ static void dump_capsets(char *buf, size_t len, VIRTIO_WDDM_CapsetMask mask) {
     }
 }
 
+#define REQUIRED_CAPSETS (VIRTIO_WDDM_CAPSET_MASK_VENUS | VIRTIO_WDDM_CAPSET_MASK_DRM)
+
 __attribute__((visibility("default"))) HRESULT APIENTRY OpenAdapter10_2(D3D10DDIARG_OPENADAPTER* pArgs) {
     TRACE();
     VIRTIO_WDDM_AdapterInfo adapter_info_priv = { 0 };
@@ -155,8 +157,9 @@ __attribute__((visibility("default"))) HRESULT APIENTRY OpenAdapter10_2(D3D10DDI
     if (FAILED(hr)) {
         return hr;
     };
-    if (adapter_info_priv.tag != VIRTIO_WDDM_ADAPTER_INFO_TAG || !adapter_info_priv.supports_3d || !adapter_info_priv.has_shmem) {
-        ERROR("Invalid driver: tag %llu, 3d %u, shmem %u", adapter_info_priv.tag, adapter_info_priv.supports_3d, adapter_info_priv.has_shmem);
+
+    if (adapter_info_priv.tag != VIRTIO_WDDM_ADAPTER_INFO_TAG || (adapter_info_priv.capset_mask & REQUIRED_CAPSETS) == 0) {
+        ERROR("Invalid driver: tag %llu, capsets %x", adapter_info_priv.tag, adapter_info_priv.capset_mask);
         return ERROR_GRAPHICS_DRIVER_MISMATCH;
     }
 
@@ -175,6 +178,7 @@ __attribute__((visibility("default"))) HRESULT APIENTRY OpenAdapter10_2(D3D10DDI
     static_assert(sizeof(adapter->luid) == sizeof(adapter_info_priv.luid));
     memcpy(&adapter->luid, &adapter_info_priv.luid, sizeof(adapter->luid));
     adapter->supported_capsets = adapter_info_priv.capset_mask;
+    adapter->drm_context = adapter_info_priv.drm_context;
 
     adapter->base.hRTAdapter = pArgs->hRTAdapter;
     adapter->base.uIfVersion = pArgs->Interface;

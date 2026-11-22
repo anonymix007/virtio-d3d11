@@ -6,6 +6,7 @@ typedef struct {
     TRITON_ADAPTER base;
     LUID luid;
     VIRTIO_WDDM_CapsetMask supported_capsets;
+    VIRTIO_WDDM_DrmContext drm_context;
 } VIRTIO_WDDM_Adapter;
 
 typedef enum {

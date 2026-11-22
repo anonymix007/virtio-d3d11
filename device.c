@@ -359,6 +359,9 @@ HRESULT APIENTRY virtio_wddm_create_device(D3D10DDI_HADAPTER hAdapter, D3D10DDIA
             if (vdrm_icd_name != NULL) {
                 INFO("%s: Using vDRM Vulkan ICD: %ws", __FUNCTION__, vdrm_icd_name);
                 device->icd = load_icd(vdrm_icd_name);
+                if (device->icd == NULL) {
+                    ERROR("%s: vDRM Vulkan ICD not found!!!!!", __FUNCTION__);
+                }
             }
         }
     }
