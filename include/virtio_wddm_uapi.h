@@ -14,13 +14,9 @@
 
 #define VIRTIO_WDDM_ESCAPE_RESOURCE_INFO_TAG 5066067248504063318ull
 
-#define VIRTIO_WDDM_ESCAPE_RESOURCE_BUSY_TAG 6004778599252706646ull
-
 #define VIRTIO_WDDM_ESCAPE_BLOB_MAP_TAG 4778391004737914198ull
 
 #define VIRTIO_WDDM_ESCAPE_CONTEXT_INIT_TAG 5285066810588349782ull
-
-#define VIRTIO_WDDM_ESCAPE_BLIT_INIT_TAG 6073469419966907734ull
 
 #define VIRTIO_WDDM_ESCAPE_EXEC_BUF_TAG 4847377628439725398ull
 
@@ -81,8 +77,6 @@ enum VIRTIO_WDDM_CommandId
     VIRTIO_WDDM_COMMAND_ID_TRANSFER_TO_HOST = 2,
     VIRTIO_WDDM_COMMAND_ID_TRANSFER_FROM_HOST = 3,
     VIRTIO_WDDM_COMMAND_ID_FENCE = 4,
-    VIRTIO_WDDM_COMMAND_ID_MAP_APERTURE = 61440,
-    VIRTIO_WDDM_COMMAND_ID_UNMAP_APERTURE = 61441,
 };
 #if __STDC_VERSION__ >= 202311L
 typedef enum VIRTIO_WDDM_CommandId VIRTIO_WDDM_CommandId;
@@ -99,10 +93,24 @@ typedef uint64_t VIRTIO_WDDM_CapsetMask;
 #define VIRTIO_WDDM_CAPSET_MASK_DRM (uint64_t)(1ull << 6)
 
 typedef struct __attribute__((packed)) {
+    uint8_t start;
+    uint8_t end;
+} VIRTIO_WDDM_EngineRange;
+
+typedef uint64_t VIRTIO_WDDM_DriverFeatures;
+
+typedef struct __attribute__((packed)) {
     uint64_t tag;
     uint64_t luid;
     VIRTIO_WDDM_CapsetMask capset_mask;
     VIRTIO_WDDM_DrmContext drm_context;
+    VIRTIO_WDDM_EngineRange graphics;
+    VIRTIO_WDDM_EngineRange video_decode;
+    VIRTIO_WDDM_EngineRange video_encode;
+    VIRTIO_WDDM_EngineRange video_processing;
+    VIRTIO_WDDM_EngineRange copy;
+    VIRTIO_WDDM_EngineRange compute;
+    VIRTIO_WDDM_DriverFeatures features;
 } VIRTIO_WDDM_AdapterInfo;
 
 typedef struct __attribute__((packed)) {
@@ -145,6 +153,7 @@ typedef struct __attribute__((packed)) {
     VIRTIO_WDDM_BlobFlag flags;
     uint64_t size;
     VIRTIO_WDDM_BlobInfo info;
+    uint64_t reserved;
 } VIRTIO_WDDM_AllocateBlob;
 
 typedef union __attribute__((packed)) {
@@ -227,19 +236,8 @@ typedef struct __attribute__((packed)) {
     uint8_t cmd[0];
 } VIRTIO_WDDM_ExecBuffer;
 
-typedef union __attribute__((packed)) {
-    uint64_t tag;
-    VIRTIO_WDDM_Capset caps_req;
-    VIRTIO_WDDM_ContextInit ctx_init;
-    VIRTIO_WDDM_ResourceInfo res_info;
-    VIRTIO_WDDM_ResourceBusy res_busy;
-    VIRTIO_WDDM_BlobMap blob_map;
-    VIRTIO_WDDM_ExecBuffer exec_buf;
-} VIRTIO_WDDM_Escape;
-
 typedef uint8_t VIRTIO_WDDM_CommandFlag;
 #define VIRTIO_WDDM_COMMAND_FLAG_RING_IDX (uint8_t)(1 << 0)
-#define VIRTIO_WDDM_COMMAND_FLAG_SHADOW_VIRGL (uint8_t)(1 << 1)
 
 typedef struct __attribute__((packed)) {
     uint32_t x;
